@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prazos em Dia</title>
+  <style>
+:root {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #17273e;
+  background: #f5f7fb;
+  color-scheme: light;
+  line-height: 1.45;
+  --ink: #17273e;
+  --muted: #52637b;
+  --border: #dce4ef;
+  --accent: #254bbb;
+  --accent-deep: #1b3892;
+  --accent-pale: #edf2ff;
+  --red: #a1392d;
+  --green: #256349;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 280px; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid #5475e0; outline-offset: 3px; }
+
+.wrap { width: min(1160px, 100% - 72px); margin-inline: auto; }
+.site-header { background: #fff; border-bottom: 1px solid #e5eaf2; }
+.site-header__inner { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.wordmark { display: flex; align-items: center; gap: 11px; font-weight: 750; font-size: 1.06rem; letter-spacing: -.01em; }
+.wordmark__icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--accent); }
+.wordmark__icon span { width: 17px; height: 16px; position: relative; display: block; border: 1.5px solid white; border-radius: 3px; }
+.wordmark__icon span::before { content: ""; position: absolute; inset: 3px 0 auto; border-top: 1.5px solid white; }
+.wordmark__icon span::after { content: ""; position: absolute; left: 5px; bottom: 2px; width: 5px; height: 3px; border: solid white; border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg); }
+.today { color: var(--muted); font-size: .875rem; text-align: right; }
+.today::first-letter { text-transform: uppercase; }
+
+.workspace { padding-block: 46px 62px; }
+.intro { margin-bottom: 26px; }
+.intro h1 { margin: 0; font-size: clamp(2rem, 4vw, 2.65rem); font-weight: 760; line-height: 1.12; letter-spacing: -.046em; }
+.intro p { margin: 10px 0 0; color: var(--muted); }
+
+.summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; margin: 0 0 26px; }
+.summary-card { isolation: isolate; position: relative; padding: 15px 20px; overflow: hidden; border: 1px solid var(--border); border-radius: 13px; background: #fff; }
+.summary-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--score-color); }
+.summary-card--pending { --score-color: var(--accent); }
+.summary-card--overdue { --score-color: var(--red); }
+.summary-card--done { --score-color: var(--green); }
+.summary-card dt { margin-bottom: 1px; color: var(--muted); font-weight: 650; font-size: .86rem; }
+.summary-card dd { margin: 0; font-size: 1.75rem; font-weight: 740; line-height: 1.2; color: var(--score-color); font-variant-numeric: tabular-nums; }
+
+.board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 338px); grid-template-areas: "activities composer"; gap: 22px; align-items: start; }
+.card { background: #fff; border: 1px solid var(--border); border-radius: 15px; box-shadow: 0 2px 6px #253b6208; }
+.card h2 { margin: 0; font-size: 1.23rem; font-weight: 740; letter-spacing: -.022em; }
+.composer { grid-area: composer; padding: 22px; }
+.composer form { display: grid; gap: 15px; margin-top: 20px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field label { font-size: .875rem; font-weight: 650; }
+.field input { display: block; width: 100%; min-width: 0; min-height: 43px; padding: 8px 11px; border: 1px solid #bdcadd; border-radius: 8px; background: #fff; color: var(--ink); }
+.field input::placeholder { color: #67788d; }
+.field input:disabled { background: #f5f7fb; }
+.button-primary { min-height: 44px; margin-top: 3px; padding: 9px 14px; border: 1px solid transparent; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 700; }
+.button-primary:hover { background: var(--accent-deep); }
+.button-primary:disabled { opacity: .6; cursor: default; }
+.storage-note { color: var(--muted); margin: 12px 0 0; font-size: .79rem; text-align: center; }
+
+.activity-panel { grid-area: activities; min-width: 0; }
+.activity-panel__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 17px 20px; gap: 14px; border-bottom: 1px solid #e5ebf3; }
+.filters { display: flex; flex-wrap: wrap; gap: 4px; width: fit-content; padding: 3px; border: 1px solid #e7edf5; border-radius: 10px; background: #f2f5fa; }
+.filters button { padding: 5px 10px; min-height: 34px; border: 1px solid transparent; border-radius: 7px; color: #425571; background: transparent; font-size: .82rem; font-weight: 650; }
+.filters button:hover { background: #e6edfb; }
+.filters button[aria-pressed="true"] { border-color: #dce4f2; background: #fff; color: var(--accent-deep); box-shadow: 0 1px 2px #253b6210; }
+.activity-list { padding: 0; margin: 0; list-style: none; }
+.activity-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 16px 20px; }
+.activity-item + .activity-item { border-top: 1px solid #e8edf5; }
+.activity-name { display: block; overflow-wrap: anywhere; font-size: .96rem; font-weight: 700; }
+.activity-detail { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1px 9px; margin-top: 3px; color: var(--muted); font-size: .80rem; overflow-wrap: anywhere; }
+.activity-detail time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.example { color: #5a6783; }
+.status { padding: 3px 8px; justify-self: start; border-radius: 99px; white-space: nowrap; font-weight: 650; font-size: .75rem; }
+.status--pending { background: var(--accent-pale); color: var(--accent-deep); }
+.status--overdue { background: #fcf0ed; color: var(--red); }
+.status--done { background: #e9f5ee; color: var(--green); }
+.activity-toggle { min-width: 80px; min-height: 36px; padding: 5px 10px; border: 1px solid #c5d3e9; border-radius: 7px; background: #fff; color: var(--accent-deep); font-size: .82rem; font-weight: 680; }
+.activity-toggle:hover { background: var(--accent-pale); border-color: #9db2e4; }
+.empty { color: var(--muted); margin: 0; padding: 26px 20px; }
+.examples-note { color: var(--muted); margin: 0; padding: 12px 20px; border-top: 1px solid #e8edf5; font-size: .79rem; }
+.message { margin: 0 0 16px; padding: 11px 13px; border: 1px solid #bcddcd; border-radius: 8px; color: #215a42; background: #edf8f2; font-size: .88rem; }
+.message:empty { margin: 0; padding: 0; border: 0; }
+.message[data-type="error"] { border-color: #eac1bb; background: #fdf1ee; color: #8c3025; }
+
+@media (max-width: 920px) {
+  .wrap { width: min(100% - 44px, 1160px); }
+  .board { grid-template-columns: minmax(0, 1fr) minmax(238px, 285px); gap: 16px; }
+  .activity-panel__header { gap: 10px; }
+  .activity-item { gap: 8px; padding-inline: 14px; }
+}
+
+@media (max-width: 680px) {
+  .wrap { width: calc(100% - 28px); }
+  .site-header__inner { min-height: 61px; }
+  .today { font-size: .75rem; }
+  .workspace { padding-block: 30px 36px; }
+  .intro { margin-bottom: 20px; }
+  .intro p { font-size: .9rem; }
+  .summary { gap: 7px; margin-bottom: 17px; }
+  .summary-card { padding: 11px 10px; }
+  .summary-card dt { font-size: .76rem; }
+  .summary-card dd { font-size: 1.44rem; }
+  .board { grid-template-columns: minmax(0, 1fr); grid-template-areas: "composer" "activities"; }
+  .composer { padding: 17px; }
+  .activity-panel__header { padding: 14px; }
+  .filters button { padding-inline: 7px; min-height: 38px; }
+  .activity-toggle { min-height: 40px; }
+  .examples-note { padding-inline: 14px; }
+}
+
+@media (max-width: 390px) {
+  .activity-item { grid-template-columns: minmax(0, 1fr) auto; }
+  .activity-item__text { grid-column: 1 / -1; }
+  .today { max-width: 105px; }
+}
+</style>
+      </head>
+<body>
+  <header class="site-header">
+    <div class="wrap site-header__inner">
+      <div class="wordmark">
+        <span class="wordmark__icon" aria-hidden="true"><span></span></span>
+        Prazos em Dia
+      </div>
+      <time id="today" class="today"></time>
+    </div>
+  </header>
+
+  <main class="wrap workspace">
+    <div class="intro">
+      <h1>Minhas atividades</h1>
+      <p>Acompanhe as entregas do semestre por disciplina e prazo.</p>
+    </div>
+
+    <dl class="summary" aria-label="Resumo das atividades">
+      <div class="summary-card summary-card--pending">
+        <dt>Pendentes</dt>
+        <dd id="count-pending">0</dd>
+      </div>
+      <div class="summary-card summary-card--overdue">
+        <dt>Em atraso</dt>
+        <dd id="count-overdue">0</dd>
+      </div>
+      <div class="summary-card summary-card--done">
+        <dt>Concluídas</dt>
+        <dd id="count-done">0</dd>
+      </div>
+    </dl>
+
+    <div id="message" class="message" role="status" aria-live="polite" aria-atomic="true"></div>
+    <noscript><p class="message" data-type="error">Ative o JavaScript no navegador para usar o painel de atividades.</p></noscript>
+    <div class="board">
+      <section class="card composer" aria-labelledby="new-activity-heading">
+        <h2 id="new-activity-heading">Nova atividade</h2>
+        <form id="activity-form">
+          <div class="field">
+            <label for="title">Título</label>
+            <input id="title" name="title" type="text" placeholder="Ex.: Entregar relatório" maxlength="80" required>
+          </div>
+          <div class="field">
+            <label for="subject">Disciplina</label>
+            <input id="subject" name="subject" type="text" placeholder="Ex.: Engenharia de Software" maxlength="55" required>
+          </div>
+          <div class="field">
+            <label for="due-date">Data limite</label>
+            <input id="due-date" name="dueDate" type="date" min="0001-01-01" max="9999-12-31" required>
+          </div>
+          <button class="button-primary" type="submit">Adicionar atividade</button>
+        </form>
+        <p class="storage-note">As atividades ficam salvas neste navegador.</p>
+      </section>
+
+      <section class="card activity-panel" aria-labelledby="activities-heading">
+        <div class="activity-panel__header">
+          <h2 id="activities-heading">Atividades</h2>
+          <div id="filters" class="filters" role="group" aria-label="Filtrar atividades">
+            <button type="button" data-filter="all" aria-pressed="true">Todas</button>
+            <button type="button" data-filter="pending" aria-pressed="false">Pendentes</button>
+            <button type="button" data-filter="done" aria-pressed="false">Concluídas</button>
+          </div>
+        </div>
+        <p id="empty" class="empty" hidden></p>
+        <ul id="activities" class="activity-list"></ul>
+        <p id="examples-note" class="examples-note" hidden>As atividades marcadas como exemplo servem para explorar o painel.</p>
+      </section>
+    </div>
+
+  </main>
+<script>
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory();
+  } else {
+    root.PrazosModel = factory();
+  }
+})(globalThis, function () {
+  "use strict";
+
+  const STORAGE_KEY = "prazos-em-dia.activities.v1";
+
+  class ActivityValidationError extends Error {}
+
+  function isCivilDate(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return false;
+    }
+
+    const [year, month, day] = value.split("-").map(Number);
+    const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    return year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth[month - 1];
+  }
+
+  function requiredText(value, label, limit) {
+    const text = typeof value === "string" ? value.trim() : "";
+    if (!text || text.length > limit) {
+      throw new ActivityValidationError(`${label} deve ter de 1 a ${limit} caracteres.`);
+    }
+    return text;
+  }
+
+  function localDateISO(date = new Date()) {
+    const year = String(date.getFullYear()).padStart(4, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  class Activity {
+    constructor({ id, title, subject, dueDate, completed = false, isExample = false }) {
+      if (typeof id !== "string" || !id.trim()) {
+        throw new ActivityValidationError("A atividade precisa de um identificador.");
+      }
+      if (typeof completed !== "boolean" || typeof isExample !== "boolean") {
+        throw new ActivityValidationError("O estado da atividade é inválido.");
+      }
+
+      this.id = id;
+      this.title = requiredText(title, "O título", 80);
+      this.subject = requiredText(subject, "A disciplina", 55);
+
+      if (!isCivilDate(dueDate)) {
+        throw new ActivityValidationError("Informe uma data limite válida.");
+      }
+
+      this.dueDate = dueDate;
+      this.completed = completed;
+      this.isExample = isExample;
+    }
+
+    isOverdue(today = localDateISO()) {
+      return !this.completed && this.dueDate < today;
+    }
+
+    withCompleted(completed) {
+      return new Activity({ ...this, completed });
+    }
+  }
+
+  class ActivityRepository {
+    constructor(storage) {
+      this.storage = storage;
+    }
+
+    load() {
+      const raw = this.storage.getItem(STORAGE_KEY);
+      if (raw === null) {
+        return null;
+      }
+
+      const records = JSON.parse(raw);
+      if (!Array.isArray(records)) {
+        throw new Error("O armazenamento de atividades deve conter uma lista.");
+      }
+
+      const activities = records.map((record) => new Activity(record));
+      const ids = new Set(activities.map(({ id }) => id));
+      if (ids.size !== activities.length) {
+        throw new Error("O armazenamento de atividades contém identificadores duplicados.");
+      }
+      return activities;
+    }
+
+    save(activities) {
+      this.storage.setItem(STORAGE_KEY, JSON.stringify(activities));
+    }
+  }
+
+  function createSampleActivities(now) {
+    const samples = [
+      ["example-modelagem", "Revisar diagrama de classes", "Engenharia de Software", -2, false],
+      ["example-algoritmos", "Entregar lista de exercícios", "Algoritmos", 2, false],
+      ["example-banco", "Preparar modelo relacional", "Banco de Dados", 5, false],
+      ["example-probabilidade", "Responder questionário", "Estatística", -1, true],
+    ];
+
+    return samples.map(([id, title, subject, offset, completed]) => {
+      const date = new Date(now);
+      date.setDate(date.getDate() + offset);
+      return new Activity({ id, title, subject, dueDate: localDateISO(date), completed, isExample: true });
+    });
+  }
+
+  return { Activity, ActivityRepository, ActivityValidationError, createSampleActivities, localDateISO };
+});
+</script>
+<script>
+(function (root) {
+  "use strict";
+
+  const emptyMessages = {
+    all: "Nenhuma atividade cadastrada. Adicione a primeira no formulário.",
+    pending: "Nenhuma atividade pendente.",
+    done: "Nenhuma atividade concluída.",
+  };
+
+  const dateLabel = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+
+  function dateAsText(value) {
+    return value.split("-").reverse().join("/");
+  }
+
+  function matchesFilter(activity, filter) {
+    return filter === "all" || activity.completed === (filter === "done");
+  }
+
+  function compareActivities(first, second) {
+    return Number(first.completed) - Number(second.completed)
+      || first.dueDate.localeCompare(second.dueDate)
+      || first.title.localeCompare(second.title, "pt-BR");
+  }
+
+  class ActivityView {
+    constructor(document) {
+      this.document = document;
+      this.form = document.getElementById("activity-form");
+      this.list = document.getElementById("activities");
+      this.filters = document.getElementById("filters");
+      this.message = document.getElementById("message");
+      this.empty = document.getElementById("empty");
+      this.examplesNote = document.getElementById("examples-note");
+      this.today = document.getElementById("today");
+      this.pendingCount = document.getElementById("count-pending");
+      this.overdueCount = document.getElementById("count-overdue");
+      this.doneCount = document.getElementById("count-done");
+    }
+
+    bind(actions) {
+      this.form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const formData = new FormData(this.form);
+        if (actions.add(Object.fromEntries(formData))) {
+          this.form.reset();
+          this.form.elements.title.focus();
+        }
+      });
+
+      this.filters.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-filter]");
+        if (button) {
+          actions.setFilter(button.dataset.filter);
+        }
+      });
+
+      this.list.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-activity-id]");
+        if (button) {
+          actions.toggle(button.dataset.activityId);
+        }
+      });
+    }
+
+    render(activities, filter, today) {
+      const completed = activities.filter((activity) => activity.completed).length;
+      const overdue = activities.filter((activity) => activity.isOverdue(today)).length;
+      this.pendingCount.textContent = activities.length - completed;
+      this.overdueCount.textContent = overdue;
+      this.doneCount.textContent = completed;
+      this.today.dateTime = today;
+      this.today.textContent = dateLabel.format(new Date(`${today}T12:00:00`));
+
+      for (const button of this.filters.querySelectorAll("button[data-filter]")) {
+        button.setAttribute("aria-pressed", button.dataset.filter === filter);
+      }
+
+      const focusedId = this.document.activeElement?.dataset.activityId;
+      const visible = activities.filter((activity) => matchesFilter(activity, filter)).sort(compareActivities);
+      this.list.replaceChildren(...visible.map((activity) => this.makeRow(activity, today)));
+      this.empty.hidden = visible.length > 0;
+      this.empty.textContent = emptyMessages[filter];
+      this.examplesNote.hidden = !visible.some((activity) => activity.isExample);
+
+      if (focusedId) {
+        const matchingButton = Array.from(this.list.querySelectorAll("button"))
+          .find((button) => button.dataset.activityId === focusedId);
+        (matchingButton ?? this.filters.querySelector('[aria-pressed="true"]')).focus();
+      }
+    }
+
+    makeRow(activity, today) {
+      const row = this.element("li", "activity-item");
+      const text = this.element("div", "activity-item__text");
+      const detail = this.element("div", "activity-detail");
+      const deadline = this.element("time", "", dateAsText(activity.dueDate));
+      deadline.dateTime = activity.dueDate;
+      const subject = this.element("span", "", activity.subject);
+      detail.append(subject, deadline);
+      if (activity.isExample) {
+        detail.append(this.element("span", "example", "Exemplo"));
+      }
+      text.append(this.element("span", "activity-name", activity.title), detail);
+
+      const status = activity.completed
+        ? this.element("span", "status status--done", "Concluída")
+        : activity.isOverdue(today)
+          ? this.element("span", "status status--overdue", "Em atraso")
+          : this.element("span", "status status--pending", "Pendente");
+
+      const action = activity.completed ? "Reabrir" : "Concluir";
+      const button = this.element("button", "activity-toggle", action);
+      button.type = "button";
+      button.dataset.activityId = activity.id;
+      button.setAttribute("aria-label", `${action}: ${activity.title}`);
+      row.append(text, status, button);
+      return row;
+    }
+
+    element(tag, className, text = "") {
+      const element = this.document.createElement(tag);
+      element.className = className;
+      element.textContent = text;
+      return element;
+    }
+
+    showMessage(message, type = "success") {
+      this.message.dataset.type = type;
+      this.message.textContent = message;
+    }
+
+    showStorageFailure() {
+      for (const control of this.form.elements) {
+        control.disabled = true;
+      }
+      for (const button of this.filters.querySelectorAll("button")) {
+        button.disabled = true;
+      }
+      this.showMessage("O navegador não conseguiu acessar os dados locais. Verifique as permissões de armazenamento e recarregue a página.", "error");
+    }
+  }
+
+  root.PrazosView = { ActivityView };
+})(globalThis);
+</script>
+<script>
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory(require("./model.js"));
+  } else {
+    const { ActivityController, ActivityRepository } = factory(root.PrazosModel);
+    const view = new root.PrazosView.ActivityView(root.document);
+    try {
+      const controller = new ActivityController(new ActivityRepository(root.localStorage), view);
+      if (controller.start()) {
+        root.addEventListener("storage", () => controller.reload());
+        root.addEventListener("focus", () => controller.refresh());
+      }
+    } catch (error) {
+      view.showStorageFailure();
+    }
+  }
+})(globalThis, function (model) {
+  "use strict";
+
+  const { Activity, ActivityRepository, ActivityValidationError, createSampleActivities, localDateISO } = model;
+
+  function createId() {
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+
+  class ActivityController {
+    constructor(repository, view, clock = () => new Date(), generateId = createId) {
+      this.repository = repository;
+      this.view = view;
+      this.clock = clock;
+      this.generateId = generateId;
+      this.activities = [];
+      this.filter = "all";
+    }
+
+    start() {
+      try {
+        const saved = this.repository.load();
+        if (saved === null) {
+          const examples = createSampleActivities(this.clock());
+          this.repository.save(examples);
+          this.activities = examples;
+        } else {
+          this.activities = saved;
+        }
+      } catch (error) {
+        this.view.showStorageFailure();
+        return false;
+      }
+
+      this.view.bind({
+        add: (fields) => this.add(fields),
+        setFilter: (filter) => this.setFilter(filter),
+        toggle: (id) => this.toggle(id),
+      });
+      this.refresh();
+      return true;
+    }
+
+    add({ title, subject, dueDate }) {
+      let activity;
+      try {
+        activity = new Activity({ id: this.generateId(), title, subject, dueDate });
+      } catch (error) {
+        if (!(error instanceof ActivityValidationError)) {
+          throw error;
+        }
+        this.view.showMessage(error.message, "error");
+        return false;
+      }
+
+      if (!this.persist((current) => [...current, activity])) {
+        return false;
+      }
+
+      if (this.filter === "done") {
+        this.filter = "pending";
+      }
+      this.refresh();
+      this.view.showMessage("Atividade adicionada.");
+      return true;
+    }
+
+    setFilter(filter) {
+      if (!["all", "pending", "done"].includes(filter)) {
+        return;
+      }
+      this.filter = filter;
+      this.refresh();
+    }
+
+    toggle(id) {
+      let completed;
+      const saved = this.persist((current) => {
+        const activity = current.find((item) => item.id === id);
+        if (!activity) {
+          return null;
+        }
+        completed = !activity.completed;
+        return current.map((item) => item.id === id ? item.withCompleted(completed) : item);
+      });
+      if (!saved) {
+        return false;
+      }
+
+      this.refresh();
+      this.view.showMessage(completed ? "Atividade concluída." : "Atividade reaberta.");
+      return true;
+    }
+
+    persist(update) {
+      try {
+        const next = update(this.repository.load() ?? []);
+        if (next === null) {
+          return false;
+        }
+        this.repository.save(next);
+        this.activities = next;
+        return true;
+      } catch (error) {
+        this.view.showMessage("Não foi possível salvar a alteração neste navegador. Tente novamente.", "error");
+        return false;
+      }
+    }
+
+    reload() {
+      try {
+        this.activities = this.repository.load() ?? [];
+        this.refresh();
+      } catch (error) {
+        this.view.showMessage("Não foi possível atualizar a lista a partir dos dados locais.", "error");
+      }
+    }
+
+    refresh() {
+      this.view.render(this.activities, this.filter, localDateISO(this.clock()));
+    }
+  }
+
+  return { ActivityController, ActivityRepository };
+});
+</script>
+</body>
+</html>
